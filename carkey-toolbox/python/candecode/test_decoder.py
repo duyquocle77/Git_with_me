@@ -51,7 +51,7 @@ class TestDecoder(unittest.TestCase):
         name, text = c.decode(1, 0x123, False, bytes([0b1001, 0x10, 0x27, 0, 0, 0, 0, 0]))
         self.assertEqual((name, text), ("BodyStatus", "DoorLock=LOCKED Ignition=ON VehicleSpeed=100.0 km/h"))
         self.assertIn("Zone=APPROACH RSSI=-70 dBm", c.decode(1, 0x3A0, False, bytes([0b10100000, 0xBA] + [0] * 6))[1])
-        self.assertEqual(c.decode(1, 0x18FF1234, True, bytes([0xD4, 0x30, 0, 0, 0]))  # intel: 0x30D4[1], "Voltage=12.5 V")
+        self.assertEqual(c.decode(1, 0x18FF1234, True, bytes([0xD4, 0x30, 0, 0, 0]))[1], "Voltage=12.5 V")  # intel: 0x30D4
         self.assertIsNone(c.decode(1, 0x18FF1234, False, bytes(5)))   # extended id must not match a standard frame
         self.assertIsNone(c.decode(1, 0x7FF, False, bytes(8)))
 
