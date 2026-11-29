@@ -387,3 +387,5 @@ canvas.confetti { position: fixed; inset: 0; width: 100vw; height: 100vh; pointe
 }
 #tools-sidebar { flex: 1; display: flex; flex-direction: column; gap: 10px; min-height: 0; }
 .sidebar-footer { margin-top: auto; }
+.out-files { display: flex; gap: 8px; flex-wrap: wrap; }
+.out-files button { font-size: 12px; font-family: var(--mono); }

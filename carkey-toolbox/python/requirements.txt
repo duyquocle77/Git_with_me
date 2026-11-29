@@ -6,3 +6,4 @@ logic2-automation>=1.0   # Saleae Logic 2
 pyserial>=3.5            # power supply over serial
 pyvisa>=1.13             # power supply over VISA (USB-TMC / GPIB / LAN)
 pyvisa-py>=0.7
+cantools>=39             # optional: DBC files for the CAN log decoder

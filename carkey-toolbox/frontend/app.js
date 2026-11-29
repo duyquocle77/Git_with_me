@@ -226,6 +226,11 @@ function renderRuns() {
       el("button", { class: "ghost", onclick: () => navigator.clipboard.writeText(r.logs.map((l) => l.message).join("\n")) }, "Copy log")),
     log,
   );
+  const files = r.result && Array.isArray(r.result.output_files) ? r.result.output_files : [];
+  if (files.length) {
+    view.append(el("div", { class: "out-files" }, files.map((f) => el("button", { title: f, onclick: () => api().OpenPath(f) },
+      "📄 " + f.split(/[\\/]/).pop()))));
+  }
   if (r.result !== null) {
     view.append(el("details", { class: "result", open: true }, el("summary", {}, "Result"), el("pre", {}, JSON.stringify(r.result, null, 2))));
   }

@@ -80,6 +80,12 @@ Click **⟳ Reload tools** in the app — no rebuild needed.
 Parameter types: `string`, `int`, `float`, `bool`, `choice` (with `options=[...]`), `file` (adds a file picker).
 A parameter can be shown conditionally with `show_if={"other_param": ["value1", "value2"]}`.
 
+CAN log decoder: `asc_decoder` – decodes Vector `.asc` logs (classic CAN + CAN FD) in three layers:
+customer CAN catalogue (JSON or DBC), CAN-TP (ISO 15765-2) connections carrying custom services, and
+SPI mirror frames. Definitions are JSON files in `python/candecode/defs_local/` (git-ignored, for
+customer data) with examples in `python/candecode/defs/` – see `python/candecode/defs/README.md`.
+Writes `<log>_decoded.txt` / `.csv`. Tests: `cd python && python -m unittest candecode.test_decoder`.
+
 Bundled utilities: `crc_calc` – CRC-8/16/32/64 with AUTOSAR and common presets (self-checked against
 the catalogue check values) or custom parameters, over hex / text / binary / Intel HEX / S-record input
 with address range and gap fill; "ALL" mode compares every preset.
