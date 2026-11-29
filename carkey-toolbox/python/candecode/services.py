@@ -28,8 +28,10 @@ NRC = {
 
 
 class ServiceSet:
-    def __init__(self, cfg: dict):
+    def __init__(self, cfg: dict, apdu_defs=None):
+        self.apdu = apdu_defs
         self.endian = cfg.get("endian", "big")
+        self.no_nrc = bool(cfg.get("disable_negative_response"))
         self.nrc = {**NRC, **layout.norm_enum(cfg.get("nrc"))}
         self.entries = []
         for e in cfg.get("services", []):
@@ -37,27 +39,30 @@ class ServiceSet:
         self.entries.sort(key=lambda e: len(e["_prefix"]), reverse=True)
         self.req_names = {e["_prefix"][0]: e["name"] for e in reversed(self.entries) if e.get("dir", "any") in ("req", "any") and e["_prefix"]}
 
-    def decode(self, pdu: bytes, side: str) -> tuple[str, str]:
-        """Returns (service name, decoded text)."""
+    def decode(self, pdu: bytes, side: str) -> tuple[str, str, list[str]]:
+        """Returns (service name, decoded text, detail lines)."""
         if not pdu:
-            return "empty", ""
+            return "empty", "", []
         d = "req" if side in ("req", "func") else "resp"
-        if d == "resp" and pdu[0] == 0x7F and len(pdu) >= 3:
+        if d == "resp" and pdu[0] == 0x7F and len(pdu) >= 3 and not self.no_nrc:
             sid, nrc = pdu[1], pdu[2]
-            return "NegativeResponse", f"SID=0x{sid:02X}({self.req_names.get(sid, '?')}) NRC=0x{nrc:02X}({self.nrc.get(nrc, '?')})"
+            return "NegativeResponse", f"SID=0x{sid:02X}({self.req_names.get(sid, '?')}) NRC=0x{nrc:02X}({self.nrc.get(nrc, '?')})", []
+        detail: list[str] = []
+        ctx = {"dir": d, "apdu": self.apdu, "detail": detail}
         for e in self.entries:
             if e.get("dir", "any") not in ("any", d):
                 continue
             p = e["_prefix"]
             if pdu[:len(p)] == p:
                 try:
-                    pairs, _, end = layout.decode(e.get("fields", []), pdu, e.get("endian", self.endian), start=len(p))
+                    pairs, _, end = layout.decode(e.get("fields", []), pdu, e.get("endian", self.endian),
+                                                  start=len(p), ctx=ctx)
                 except layout.LayoutError as exc:
-                    return e["name"], f"<layout error: {exc}>"
+                    return e["name"], f"<layout error: {exc}>", []
                 txt = layout.render(pairs)
                 if end < len(pdu):
                     txt += f" +{len(pdu) - end}B: {pdu[end:].hex(' ').upper()}"
-                return e["name"], txt
+                return e["name"], txt, detail
         if d == "resp" and pdu[0] >= 0x40 and (pdu[0] - 0x40) in self.req_names:
-            return f"{self.req_names[pdu[0] - 0x40]} +resp", pdu[1:].hex(" ").upper()
-        return f"Unknown SID 0x{pdu[0]:02X}", pdu.hex(" ").upper()
+            return f"{self.req_names[pdu[0] - 0x40]} +resp", pdu[1:].hex(" ").upper(), []
+        return f"Unknown SID 0x{pdu[0]:02X}", pdu.hex(" ").upper(), []

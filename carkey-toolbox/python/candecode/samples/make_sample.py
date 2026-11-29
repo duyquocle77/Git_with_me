@@ -49,6 +49,36 @@ frame(1, 0x6F1, [0x90, 0x02, 0x2A, 0x00, 0, 0, 0, 0])
 frame(1, 0x6A0, [0x05, 0x10, 0x03, 0x11, 0x00, 0x01, 0xAA, 0xAA], "Tx")     # SPI inside CAN-TP
 frame(1, 0x7E8, [0x10, 0x14, 0x62, 0xF1, 0x90, 0x41, 0x42, 0x43])           # TP sequence error
 frame(1, 0x7E8, [0x23, 0x44, 0x45, 0x46, 0x47, 0x48, 0x49, 0x4A])
+
+
+def tp_send(can_id, pdu, d, fc_id):
+    """Send a PDU with ISO-TP (SF or FF+CF with a flow control from the peer)."""
+    if len(pdu) <= 7:
+        frame(1, can_id, [len(pdu)] + list(pdu) + [0xAA] * (7 - len(pdu)), d)
+        return
+    frame(1, can_id, [0x10 | (len(pdu) >> 8), len(pdu) & 0xFF] + list(pdu[:6]), d)
+    frame(1, fc_id, [0x30, 0, 0, 0xAA, 0xAA, 0xAA, 0xAA, 0xAA], "Rx" if d == "Tx" else "Tx")
+    rest, sn = pdu[6:], 1
+    while rest:
+        chunk, rest = rest[:7], rest[7:]
+        frame(1, can_id, [0x20 | sn] + list(chunk) + [0xAA] * (7 - len(chunk)), d)
+        sn = (sn + 1) & 0xF
+
+
+AID = bytes.fromhex("A000000809434343444B417631")
+select = bytes([0x00, 0xA4, 0x04, 0x00, len(AID)]) + AID + bytes([0x00])
+fci = bytes.fromhex("6F") + bytes([2 + len(AID) + 5]) + bytes([0x84, len(AID)]) + AID + bytes.fromhex("A503C00102") + b"\x90\x00"
+tp_send(0x6B0, select, "Tx", 0x6B8)                                          # raw APDU connection
+tp_send(0x6B8, fci, "Rx", 0x6B0)
+get_data = bytes.fromhex("80CA00C100")
+tp_send(0x6B0, get_data, "Tx", 0x6B8)
+tp_send(0x6B8, bytes.fromhex("6A88"), "Rx", 0x6B0)
+name = b"Alice"
+put = bytes.fromhex("80DA0000") + bytes([2 + 3 + 2 + len(name)]) + bytes.fromhex("D0") + bytes([3 + 2 + len(name)]) \
+    + bytes.fromhex("C10101") + bytes([0xC2, len(name)]) + name
+tp_send(0x7E0, bytes([0xBC, 0x01, 0x02]) + put, "Tx", 0x7E8)                 # APDU inside a custom service
+tp_send(0x7E8, bytes([0xFC, 0x01, 0x02, 0x90, 0x00]), "Rx", 0x7E0)
+tp_send(0x7E0, bytes([0xBC, 0x02]) + bytes.fromhex("C00103C2034B6579"), "Tx", 0x7E8)   # plain TLV payload
 t += 0.01
 L.append(f"{t:11.6f} 1  ErrorFrame")
 frame(2, 0x555, [0xDE, 0xAD])                                               # unknown id

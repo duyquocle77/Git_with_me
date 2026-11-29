@@ -1,19 +1,246 @@
 {
-  "_comment": "EXAMPLE CAN-TP connections and services - replace with the real ones (defs_local/). Services are matched by the longest hex prefix; fields are decoded after the prefix.",
+  "_comment": "EXAMPLE CAN-TP connections and services - replace with the real ones (defs_local/). Services are matched by the longest hex prefix; fields are decoded after the prefix. Payload \"apdu\" = the whole PDU is a C-APDU / R-APDU. Field types apdu / tlv decode APDUs and BER-TLV inside services.",
   "connections": [
-    {"name": "DiagECU", "request_id": "0x7E0", "response_id": "0x7E8", "functional_id": "0x7DF", "addressing": "normal", "payload": "services"},
-    {"name": "SpiTunnel", "request_id": "0x6A0", "response_id": "0x6A8", "addressing": "normal", "payload": "spi"}
+    {
+      "name": "DiagECU",
+      "request_id": "0x7E0",
+      "response_id": "0x7E8",
+      "functional_id": "0x7DF",
+      "addressing": "normal",
+      "payload": "services"
+    },
+    {
+      "name": "SpiTunnel",
+      "request_id": "0x6A0",
+      "response_id": "0x6A8",
+      "addressing": "normal",
+      "payload": "spi"
+    },
+    {
+      "name": "DkApdu",
+      "request_id": "0x6B0",
+      "response_id": "0x6B8",
+      "addressing": "normal",
+      "payload": "apdu"
+    }
   ],
   "endian": "big",
   "services": [
-    {"name": "DiagnosticSessionControl", "match": "10", "dir": "req", "fields": [{"name": "session", "type": "u8", "hex": true, "enum": {"1": "default", "2": "programming", "3": "extended"}}]},
-    {"name": "DiagnosticSessionControl", "match": "50", "dir": "resp", "fields": [{"name": "session", "type": "u8", "hex": true}, {"name": "P2", "type": "u16", "unit": "ms"}, {"name": "P2ext", "type": "u16", "scale": 10, "unit": "ms"}]},
-    {"name": "ReadDataByIdentifier", "match": "22", "dir": "req", "fields": [{"name": "DID", "type": "u16", "hex": true, "enum": {"0xF190": "VIN", "0xF18C": "ECUSerial", "0xD001": "KeyCount"}}]},
-    {"name": "ReadDataByIdentifier VIN", "match": "62 F1 90", "dir": "resp", "fields": [{"name": "VIN", "type": "ascii_rest"}]},
-    {"name": "ReadDataByIdentifier KeyCount", "match": "62 D0 01", "dir": "resp", "fields": [{"name": "owner", "type": "u8"}, {"name": "friend", "type": "u8"}]},
-    {"name": "ReadDataByIdentifier", "match": "62", "dir": "resp", "fields": [{"name": "DID", "type": "u16", "hex": true}, {"name": "data", "type": "rest"}]},
-    {"name": "RoutineControl", "match": "31", "dir": "req", "fields": [{"name": "type", "type": "u8", "enum": {"1": "start", "2": "stop", "3": "result"}}, {"name": "RID", "type": "u16", "hex": true}, {"name": "args", "type": "rest", "optional": true}]},
-    {"name": "Custom OwnerPairing.Start", "match": "BA 01", "dir": "req", "fields": [{"name": "keySlot", "type": "u8"}, {"name": "phoneIdLen", "type": "u8"}, {"name": "phoneId", "type": "bytes", "len": "phoneIdLen"}, {"name": "flags", "type": "u8", "bits": {"ble": "0", "uwb": "1", "nfc": "2"}}]},
-    {"name": "Custom OwnerPairing.Start", "match": "FA 01", "dir": "resp", "fields": [{"name": "status", "type": "u8", "enum": {"0": "OK", "1": "SLOT_BUSY", "2": "REJECTED"}}, {"name": "sessionId", "type": "u32", "hex": true}]}
+    {
+      "name": "DiagnosticSessionControl",
+      "match": "10",
+      "dir": "req",
+      "fields": [
+        {
+          "name": "session",
+          "type": "u8",
+          "hex": true,
+          "enum": {
+            "1": "default",
+            "2": "programming",
+            "3": "extended"
+          }
+        }
+      ]
+    },
+    {
+      "name": "DiagnosticSessionControl",
+      "match": "50",
+      "dir": "resp",
+      "fields": [
+        {
+          "name": "session",
+          "type": "u8",
+          "hex": true
+        },
+        {
+          "name": "P2",
+          "type": "u16",
+          "unit": "ms"
+        },
+        {
+          "name": "P2ext",
+          "type": "u16",
+          "scale": 10,
+          "unit": "ms"
+        }
+      ]
+    },
+    {
+      "name": "ReadDataByIdentifier",
+      "match": "22",
+      "dir": "req",
+      "fields": [
+        {
+          "name": "DID",
+          "type": "u16",
+          "hex": true,
+          "enum": {
+            "0xF190": "VIN",
+            "0xF18C": "ECUSerial",
+            "0xD001": "KeyCount"
+          }
+        }
+      ]
+    },
+    {
+      "name": "ReadDataByIdentifier VIN",
+      "match": "62 F1 90",
+      "dir": "resp",
+      "fields": [
+        {
+          "name": "VIN",
+          "type": "ascii_rest"
+        }
+      ]
+    },
+    {
+      "name": "ReadDataByIdentifier KeyCount",
+      "match": "62 D0 01",
+      "dir": "resp",
+      "fields": [
+        {
+          "name": "owner",
+          "type": "u8"
+        },
+        {
+          "name": "friend",
+          "type": "u8"
+        }
+      ]
+    },
+    {
+      "name": "ReadDataByIdentifier",
+      "match": "62",
+      "dir": "resp",
+      "fields": [
+        {
+          "name": "DID",
+          "type": "u16",
+          "hex": true
+        },
+        {
+          "name": "data",
+          "type": "rest"
+        }
+      ]
+    },
+    {
+      "name": "RoutineControl",
+      "match": "31",
+      "dir": "req",
+      "fields": [
+        {
+          "name": "type",
+          "type": "u8",
+          "enum": {
+            "1": "start",
+            "2": "stop",
+            "3": "result"
+          }
+        },
+        {
+          "name": "RID",
+          "type": "u16",
+          "hex": true
+        },
+        {
+          "name": "args",
+          "type": "rest",
+          "optional": true
+        }
+      ]
+    },
+    {
+      "name": "Custom OwnerPairing.Start",
+      "match": "BA 01",
+      "dir": "req",
+      "fields": [
+        {
+          "name": "keySlot",
+          "type": "u8"
+        },
+        {
+          "name": "phoneIdLen",
+          "type": "u8"
+        },
+        {
+          "name": "phoneId",
+          "type": "bytes",
+          "len": "phoneIdLen"
+        },
+        {
+          "name": "flags",
+          "type": "u8",
+          "bits": {
+            "ble": "0",
+            "uwb": "1",
+            "nfc": "2"
+          }
+        }
+      ]
+    },
+    {
+      "name": "Custom OwnerPairing.Start",
+      "match": "FA 01",
+      "dir": "resp",
+      "fields": [
+        {
+          "name": "status",
+          "type": "u8",
+          "enum": {
+            "0": "OK",
+            "1": "SLOT_BUSY",
+            "2": "REJECTED"
+          }
+        },
+        {
+          "name": "sessionId",
+          "type": "u32",
+          "hex": true
+        }
+      ]
+    },
+    {
+      "name": "Custom ApduTunnel",
+      "match": "BC 01",
+      "dir": "req",
+      "fields": [
+        {
+          "name": "slot",
+          "type": "u8"
+        },
+        {
+          "name": "apdu",
+          "type": "apdu"
+        }
+      ]
+    },
+    {
+      "name": "Custom ApduTunnel",
+      "match": "FC 01",
+      "dir": "resp",
+      "fields": [
+        {
+          "name": "slot",
+          "type": "u8"
+        },
+        {
+          "name": "apdu",
+          "type": "apdu"
+        }
+      ]
+    },
+    {
+      "name": "Custom KeyInfo",
+      "match": "BC 02",
+      "dir": "any",
+      "fields": [
+        {
+          "name": "info",
+          "type": "tlv"
+        }
+      ]
+    }
   ]
 }

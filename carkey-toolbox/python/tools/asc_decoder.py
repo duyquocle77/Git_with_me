@@ -26,8 +26,8 @@ def _parse_ids(text: str) -> set[int]:
 @tool(
     name="asc_decoder",
     title="CAN log decoder (.asc)",
-    description="Decode a Vector .asc log: CAN catalogue signals, CAN-TP (ISO 15765-2) custom services and "
-                "SPI mirror frames. Writes <log>_decoded.txt / .csv.",
+    description="Decode a Vector .asc log: CAN catalogue (DBC/JSON) signals, CAN-TP (ISO 15765-2) custom services "
+                "incl. APDUs with BER-TLV data, and SPI mirror frames. Writes <log>_decoded.txt / .csv.",
     category="CAN",
     params=[
         Param("asc_file", "file", label="ASC log file", required=True),
@@ -38,6 +38,7 @@ def _parse_ids(text: str) -> set[int]:
         Param("spi", "bool", label="Decode SPI mirror", default=True),
         Param("include_unknown", "bool", label="Include unknown frames (raw)", default=False),
         Param("raw_tp_frames", "bool", label="Show raw TP frames + flow control", default=False),
+        Param("tlv_tree", "bool", label="Show TLV as indented tree", default=True),
         Param("id_filter", "string", label="Only these CAN IDs", default="", help="Hex, comma separated, e.g. 7E0,7E8,6F0"),
         Param("t_start", "float", label="From time (s)", default=None),
         Param("t_end", "float", label="To time (s)", default=None),
@@ -45,7 +46,7 @@ def _parse_ids(text: str) -> set[int]:
         Param("preview_lines", "int", label="Lines shown here", default=300),
     ],
 )
-def run(ctx, asc_file, defs_dir, can, cantp, spi, include_unknown, raw_tp_frames, id_filter, t_start, t_end,
+def run(ctx, asc_file, defs_dir, can, cantp, spi, include_unknown, raw_tp_frames, tlv_tree, id_filter, t_start, t_end,
         output_dir, preview_lines):
     if not os.path.isfile(asc_file):
         raise FileNotFoundError(asc_file)
@@ -55,7 +56,8 @@ def run(ctx, asc_file, defs_dir, can, cantp, spi, include_unknown, raw_tp_frames
     info = dec.summary_defs()
     ctx.log(f"Definitions: {defs}", "sys")
     ctx.log(f"  CAN messages: {info['can_messages']}  |  CAN-TP connections: {', '.join(info['cantp_connections']) or '-'}"
-            f"  |  services: {info['services']}  |  SPI mirror IDs: {', '.join(info['spi_mirror_ids']) or '-'}", "sys")
+            f"  |  services: {info['services']}  |  SPI mirror IDs: {', '.join(info['spi_mirror_ids']) or '-'}"
+            f"  |  TLV tags: {info['tlv_tags']}", "sys")
     if os.path.basename(os.path.normpath(defs)) == "defs":
         ctx.log("Using the bundled EXAMPLE definitions - put the customer catalogue / formats in candecode/defs_local/", "warn")
     for w in info["warnings"]:
@@ -98,12 +100,15 @@ def run(ctx, asc_file, defs_dir, can, cantp, spi, include_unknown, raw_tp_frames
                 continue
             for rec in dec.feed(item):
                 layer_counts[rec.layer] += 1
-                line = rec.line()
-                ftxt.write(line + "\n")
+                lines = rec.lines() if tlv_tree else [rec.line()]
+                ftxt.write("\n".join(lines) + "\n")
                 w.writerow(rec.row())
                 if shown < preview_lines:
-                    level = "error" if "ERROR" in rec.name or rec.layer == "EVT" else "warn" if rec.name == "NegativeResponse" else "info"
-                    ctx.log(line, level)
+                    bad = "ERROR" in rec.name or rec.layer == "EVT" or "error:" in rec.text.lower() or \
+                        ("SW=" in rec.text and "SW=9000" not in rec.text and "SW=61" not in rec.text)
+                    level = "error" if bad else "warn" if rec.name == "NegativeResponse" else "info"
+                    for i, ln in enumerate(lines):
+                        ctx.log(ln, level if i == 0 else "sys")
                     shown += 1
                     if shown == preview_lines:
                         ctx.log(f"… preview limit reached, full output in {txt_path}", "sys")

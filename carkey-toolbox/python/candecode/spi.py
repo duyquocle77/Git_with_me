@@ -20,7 +20,8 @@ from . import layout
 
 
 class SpiDecoder:
-    def __init__(self, cfg: dict):
+    def __init__(self, cfg: dict, apdu_defs=None):
+        self.apdu = apdu_defs
         self.cfg = cfg
         self.endian = cfg.get("endian", "big")
         self.mirror: dict[tuple[int, bool], list[dict]] = {}
@@ -37,13 +38,15 @@ class SpiDecoder:
                 return m
         return None
 
-    def decode(self, data: bytes, direction: str = "") -> tuple[str, str]:
+    def decode(self, data: bytes, direction: str = "") -> tuple[str, str, list[str]]:
         self.count += 1
         header = self.cfg.get("header", [])
+        detail: list[str] = []
+        ctx = {"dir": "resp" if direction.upper() in ("MISO", "RESP") else "req", "apdu": self.apdu, "detail": detail}
         try:
-            hpairs, hvals, pos = layout.decode(header, data, self.endian)
+            hpairs, hvals, pos = layout.decode(header, data, self.endian, ctx=ctx)
         except layout.LayoutError as exc:
-            return "SPI", f"<header layout error: {exc}>"
+            return "SPI", f"<header layout error: {exc}>", []
         end = len(data)
         lf = self.cfg.get("length_field")
         if lf and lf in hvals:
@@ -57,14 +60,15 @@ class SpiDecoder:
         if msg is None:
             name = f"SPI cmd {('0x%02X' % key) if key is not None else '?'}"
             body = data[pos:end]
-            return name, (txt + (" | " + body.hex(" ").upper() if body else "")).strip()
+            return name, (txt + (" | " + body.hex(" ").upper() if body else "")).strip(), []
         try:
-            pairs, _, used = layout.decode(msg.get("fields", []), data[:end], msg.get("endian", self.endian), start=pos)
+            pairs, _, used = layout.decode(msg.get("fields", []), data[:end], msg.get("endian", self.endian),
+                                           start=pos, ctx=ctx)
         except layout.LayoutError as exc:
-            return msg["name"], f"<layout error: {exc}>"
+            return msg["name"], f"<layout error: {exc}>", []
         txt = (txt + " | " + layout.render(pairs)).strip(" |")
         if used < end:
             txt += f" +{end - used}B: {data[used:end].hex(' ').upper()}"
         if end < len(data) and any(data[end:]):
             txt += f" (pad {len(data) - end}B)"
-        return msg["name"], txt
+        return msg["name"], txt, detail

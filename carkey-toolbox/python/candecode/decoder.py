@@ -14,7 +14,7 @@ import os
 from collections import Counter
 from dataclasses import dataclass
 
-from . import asc, can_catalogue, cantp, layout, services, spi
+from . import apdu, asc, can_catalogue, cantp, layout, services, spi
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 
@@ -34,10 +34,14 @@ class Record:
     name: str
     text: str
     raw: str = ""
+    detail: list | None = None      # extra indented lines (e.g. TLV tree)
 
     def line(self) -> str:
         ch = f"CAN{self.ch}" if self.ch is not None else "    "
         return f"{self.t:12.6f} {ch:<5} {self.layer:<3} {self.dir:<4} {self.ident:<14} {self.name:<28} {self.text}"
+
+    def lines(self) -> list[str]:
+        return [self.line()] + [" " * 16 + "│ " + d for d in (self.detail or [])]
 
     def row(self) -> list:
         return [f"{self.t:.6f}", self.ch if self.ch is not None else "", self.layer, self.ident, self.dir, self.name, self.text, self.raw]
@@ -58,10 +62,11 @@ class Decoder:
         self.include_unknown = include_unknown
         self.raw_tp_frames = raw_tp_frames
         self.catalogue = can_catalogue.Catalogue().load(defs_dir)
+        self.apdu = apdu.ApduDefs.from_cfg(_load_json(defs_dir, "apdu.json"))
         tp_cfg = _load_json(defs_dir, "cantp.json")
         self.tp = cantp.TpDecoder(cantp.load_connections(tp_cfg))
-        self.services = services.ServiceSet(tp_cfg)
-        self.spi = spi.SpiDecoder(_load_json(defs_dir, "spi_mirror.json"))
+        self.services = services.ServiceSet(tp_cfg, self.apdu)
+        self.spi = spi.SpiDecoder(_load_json(defs_dir, "spi_mirror.json"), self.apdu)
         self.stats: Counter = Counter()
         self.unknown_ids: Counter = Counter()
         self.msg_counts: Counter = Counter()
@@ -69,7 +74,8 @@ class Decoder:
     def summary_defs(self) -> dict:
         return {"defs_dir": self.defs_dir, "can_messages": len(self.catalogue), "can_sources": self.catalogue.sources,
                 "cantp_connections": [c.name for c in self.tp.conns], "services": len(self.services.entries),
-                "spi_mirror_ids": [f"0x{k[0]:X}" for k in self.spi.mirror], "warnings": self.catalogue.warnings}
+                "spi_mirror_ids": [f"0x{k[0]:X}" for k in self.spi.mirror], "tlv_tags": len(self.apdu.tags),
+                "warnings": self.catalogue.warnings}
 
     def feed(self, item: asc.Frame | asc.Event) -> list[Record]:
         if isinstance(item, asc.Event):
@@ -96,13 +102,17 @@ class Decoder:
                 arrow = {"req": "→", "func": "⇒", "resp": "←"}[side]
                 if ev.kind == "pdu":
                     if conn.payload == "spi" and "spi" in self.layers:
-                        name, text = self.spi.decode(ev.data, side)
+                        name, text, detail = self.spi.decode(ev.data, "MOSI" if side != "resp" else "MISO")
                         layer = "SPI"
+                    elif conn.payload == "apdu":
+                        fn = apdu.decode_response if side == "resp" else apdu.decode_command
+                        text, detail = fn(ev.data, self.apdu)
+                        name, layer = ("R-APDU" if side == "resp" else "C-APDU"), "TP"
                     else:
-                        name, text = self.services.decode(ev.data, side)
+                        name, text, detail = self.services.decode(ev.data, side)
                         layer = "TP"
                     self.msg_counts[f"{layer} {name}"] += 1
-                    out.append(Record(ev.t, f.ch, layer, conn.name, arrow, name, text, ev.data.hex(" ").upper()))
+                    out.append(Record(ev.t, f.ch, layer, conn.name, arrow, name, text, ev.data.hex(" ").upper(), detail))
                 elif ev.kind == "fc":
                     self.stats["tp_fc"] += 1
                     if self.raw_tp_frames:
@@ -115,9 +125,9 @@ class Decoder:
         # 2. SPI mirror
         sm = self.spi.match(f.ch, f.id, f.ext)
         if sm and "spi" in self.layers:
-            name, text = self.spi.decode(f.data, sm.get("direction", ""))
+            name, text, detail = self.spi.decode(f.data, sm.get("direction", ""))
             self.msg_counts[f"SPI {name}"] += 1
-            return [Record(f.t, f.ch, "SPI", f.id_str, sm.get("direction", f.dir), name, text, raw)]
+            return [Record(f.t, f.ch, "SPI", f.id_str, sm.get("direction", f.dir), name, text, raw, detail)]
 
         # 3. CAN catalogue
         if "can" in self.layers:

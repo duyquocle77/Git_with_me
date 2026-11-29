@@ -13,6 +13,13 @@ A layout is a list of fields, decoded in order from a byte buffer:
 
 Integer types: u8 i8 u16 i16 u24 i24 u32 i32 u64 i64 (endianness from the field, else the layout
 default). Other types: bytes / hex (needs len), ascii (len), ascii_rest, rest, skip (len).
+
+Structured types (take "len" or, without it, the rest of the buffer):
+    {"name": "apdu", "type": "apdu"}                 # command on requests, response (data+SW) on responses
+    {"name": "cmd",  "type": "apdu_cmd"} / {"type": "apdu_resp"}
+    {"name": "data", "type": "tlv"}                  # BER-TLV
+    {"name": "data", "type": "tlv", "format": "simple", "tag_size": 1, "len_size": 2}
+Tag / INS / SW / AID names come from apdu.json. Nested TLV trees are added as detail lines.
 """
 
 from __future__ import annotations
@@ -73,8 +80,16 @@ def _hex_or_dec(f: dict, v: int) -> str:
     return str(v)
 
 
-def decode(fields: list[dict], data: bytes, endian: str = "big", start: int = 0) -> tuple[list[tuple[str, str]], dict[str, int], int]:
-    """Returns (display pairs, raw integer values by name, end offset)."""
+STRUCT_TYPES = {"tlv", "apdu", "apdu_cmd", "apdu_resp"}
+
+
+def decode(fields: list[dict], data: bytes, endian: str = "big", start: int = 0,
+           ctx: dict | None = None) -> tuple[list[tuple[str, str]], dict[str, int], int]:
+    """Returns (display pairs, raw integer values by name, end offset).
+
+    ctx (optional): {"dir": "req"|"resp", "apdu": ApduDefs, "detail": list} – used by tlv/apdu fields;
+    tree lines are appended to ctx["detail"].
+    """
     out: list[tuple[str, str]] = []
     values: dict[str, int] = {}
     pos = start
@@ -102,6 +117,11 @@ def decode(fields: list[dict], data: bytes, endian: str = "big", start: int = 0)
             else:
                 out.append((name, fmt_value(f, v)))
             continue
+        if typ in STRUCT_TYPES and f.get("len") is None:
+            chunk = data[pos:]
+            pos = len(data)
+            out.append((name, _structured(f, typ, chunk, ctx, endian)))
+            continue
         if typ in ("rest", "ascii_rest"):
             chunk = data[pos:]
             pos = len(data)
@@ -123,11 +143,30 @@ def decode(fields: list[dict], data: bytes, endian: str = "big", start: int = 0)
             pos += n
         if typ == "skip":
             continue
+        if typ in STRUCT_TYPES:
+            out.append((name, _structured(f, typ, chunk, ctx, endian)))
+            continue
         if typ in ("ascii", "ascii_rest"):
             out.append((name, repr(chunk.rstrip(b"\x00").decode("ascii", "replace"))))
         else:
             out.append((name, chunk.hex(" ").upper() if chunk else "-"))
     return out, values, pos
+
+
+def _structured(f: dict, typ: str, chunk: bytes, ctx: dict | None, endian: str) -> str:
+    from . import apdu  # local import: apdu has no dependency on layout
+    ctx = ctx if ctx is not None else {}
+    defs = ctx.get("apdu") or apdu.ApduDefs()
+    if typ == "tlv":
+        text, tree = apdu.decode_tlv(chunk, defs, f.get("format", "ber"), int(f.get("tag_size", 1)),
+                                     int(f.get("len_size", 1)), f.get("endian", endian))
+    else:
+        mode = {"apdu_cmd": "req", "apdu_resp": "resp"}.get(typ) or ("resp" if ctx.get("dir") in ("resp", "MISO") else "req")
+        fn = apdu.decode_command if mode == "req" else apdu.decode_response
+        text, tree = fn(chunk, defs, tlv=f.get("tlv", True))
+    if tree and "detail" in ctx:
+        ctx["detail"].extend(tree)
+    return text
 
 
 def render(pairs: list[tuple[str, str]]) -> str:
