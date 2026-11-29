@@ -41,6 +41,20 @@ class TestDecoder(unittest.TestCase):
         self.assertEqual(dec.stats["frames"], 27)
         self.assertEqual(dec.unknown_ids, {"0x555": 1})
 
+    def test_dbc(self):
+        try:
+            import cantools  # noqa: F401
+        except ImportError:
+            self.skipTest("cantools not installed")
+        c = can_catalogue.Catalogue().load(os.path.join(HERE, "samples", "dbc_test"))
+        self.assertEqual(c.warnings, [])
+        name, text = c.decode(1, 0x123, False, bytes([0b1001, 0x10, 0x27, 0, 0, 0, 0, 0]))
+        self.assertEqual((name, text), ("BodyStatus", "DoorLock=LOCKED Ignition=ON VehicleSpeed=100.0 km/h"))
+        self.assertIn("Zone=APPROACH RSSI=-70 dBm", c.decode(1, 0x3A0, False, bytes([0b10100000, 0xBA] + [0] * 6))[1])
+        self.assertEqual(c.decode(1, 0x18FF1234, True, bytes([0xD4, 0x30, 0, 0, 0]))  # intel: 0x30D4[1], "Voltage=12.5 V")
+        self.assertIsNone(c.decode(1, 0x18FF1234, False, bytes(5)))   # extended id must not match a standard frame
+        self.assertIsNone(c.decode(1, 0x7FF, False, bytes(8)))
+
     def test_canfd_line(self):
         line = "   1.000000 CANFD   1 Rx        7E8  SomeMsg  1 0 d 32 " + " ".join(["11"] * 32) + "  0 0 1000 0 0 0 0 0"
         fr = next(asc.parse([line]))
