@@ -1,5 +1,7 @@
 # Car Key Toolbox
 
+> **Architecture & roadmap:** see [docs/architecture.md](docs/architecture.md), [docs/roadmap.md](docs/roadmap.md) and the [ADRs](docs/adr/README.md). This README describes the current prototype (M0).
+
 A local desktop app (Go + [Wails v2](https://wails.io)) that brings the smart car access (phone key)
 team's Python tools, scripts and simulators together behind one UI, with logs, progress, Stop and result export.
 
