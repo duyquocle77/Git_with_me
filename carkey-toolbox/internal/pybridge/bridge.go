@@ -36,13 +36,16 @@ func (e *RPCError) Error() string { return fmt.Sprintf("python: %s", e.Message) 
 var ErrClosed = errors.New("python worker is not running")
 
 type Config struct {
-	Python     string   // interpreter path
-	Script     string   // path to worker.py
-	Dir        string   // working directory (optional)
-	Env        []string // extra environment variables
-	OnNotify   func(Notification)
-	OnStderr   func(line string)
-	OnExit     func(err error)
+	Python   string   // interpreter path
+	Script   string   // path to worker.py
+	Dir      string   // working directory (optional)
+	Env      []string // extra environment variables
+	OnNotify func(Notification)
+	OnStderr func(line string)
+	OnExit   func(err error)
+	// OnRequest serves requests initiated by Python (host calls, e.g. "iphone.bluetooth.set").
+	// Each request runs in its own goroutine; nil means host calls are not supported.
+	OnRequest  func(ctx context.Context, method string, params json.RawMessage) (any, error)
 	MaxLineLen int // default 16 MiB
 }
 
@@ -119,6 +122,10 @@ func (b *Bridge) readStdout(r io.Reader) {
 			b.stderrLine("pybridge: bad message: " + sc.Text())
 			continue
 		}
+		if m.ID != nil && m.Method != "" { // request from Python to the host
+			go b.serveHostRequest(*m.ID, m.Method, m.Params)
+			continue
+		}
 		if m.ID == nil {
 			if m.Method != "" && b.cfg.OnNotify != nil {
 				b.cfg.OnNotify(Notification{Method: m.Method, Params: m.Params})
@@ -171,6 +178,32 @@ func (b *Bridge) shutdown(err error) {
 	if b.cfg.OnExit != nil {
 		b.cfg.OnExit(err)
 	}
+}
+
+// serveHostRequest answers a Python-initiated request.
+func (b *Bridge) serveHostRequest(id int64, method string, params json.RawMessage) {
+	resp := map[string]any{"jsonrpc": "2.0", "id": id}
+	if b.cfg.OnRequest == nil {
+		resp["error"] = map[string]any{"code": -32601, "message": "host calls not supported"}
+	} else {
+		ctx, cancel := context.WithCancel(context.Background())
+		go func() { <-b.done; cancel() }() // abandon when the worker exits
+		result, err := b.cfg.OnRequest(ctx, method, params)
+		cancel()
+		if err != nil {
+			resp["error"] = map[string]any{"code": -32000, "message": err.Error()}
+		} else {
+			resp["result"] = result
+		}
+	}
+	line, err := json.Marshal(resp)
+	if err != nil {
+		line, _ = json.Marshal(map[string]any{"jsonrpc": "2.0", "id": id,
+			"error": map[string]any{"code": -32603, "message": "marshal result: " + err.Error()}})
+	}
+	b.writeMu.Lock()
+	_, _ = b.stdin.Write(append(line, '\n'))
+	b.writeMu.Unlock()
 }
 
 // Call sends a request and waits for the response. result may be nil.

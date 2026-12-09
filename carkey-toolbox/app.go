@@ -10,6 +10,7 @@ import (
 	"sync"
 	"time"
 
+	"carkey-toolbox/internal/iphone"
 	"carkey-toolbox/internal/pybridge"
 
 	"github.com/wailsapp/wails/v2/pkg/runtime"
@@ -56,12 +57,16 @@ type App struct {
 	pyDir     string
 	python    string
 	lastError string
+
+	iphone    *iphone.Module
+	iphoneErr string
 }
 
 func NewApp() *App { return &App{} }
 
 func (a *App) startup(ctx context.Context) {
 	a.ctx = ctx
+	a.startIPhone(ctx)
 	if err := a.startWorker(); err != nil {
 		a.setError(err)
 	}
@@ -76,6 +81,13 @@ func (a *App) shutdown(ctx context.Context) {
 		c, cancel := context.WithTimeout(ctx, 2*time.Second)
 		defer cancel()
 		b.Close(c)
+	}
+}
+
+func (a *App) onShutdown(ctx context.Context) {
+	a.shutdown(ctx)
+	if a.iphone != nil {
+		a.iphone.Close()
 	}
 }
 
@@ -105,6 +117,7 @@ func (a *App) startWorker() error {
 			// Forward Python notifications to the frontend as Wails events.
 			runtime.EventsEmit(a.ctx, n.Method, n.Params)
 		},
+		OnRequest: a.hostRequest,
 		OnStderr: func(line string) {
 			runtime.EventsEmit(a.ctx, "worker.log", map[string]any{"level": "stderr", "message": line})
 		},

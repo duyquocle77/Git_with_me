@@ -10,6 +10,10 @@ one of:
                keys: path
     collect    copy build artifacts into the release folder
                keys: items: [{"from": glob, "to": sub-folder of RELEASE_DIR, "required": true}]
+    iphone_bluetooth
+               set an MDM-managed iPhone's Bluetooth setting through the Go iPhone controller and
+               wait for the device acknowledgement
+               keys: device (name / id / enrollment id), state ("on" | "off"), timeout_s (default 180)
 
 Strings may use ${VAR}. Variables come from (later wins): built-ins, global "vars",
 pipeline "vars", then the parameters entered in the UI. Plain %VAR% is left for cmd.exe.
@@ -100,12 +104,14 @@ def _settings_spec(p: dict[str, Any]) -> list[dict[str, Any]]:
     return out
 
 
-STEP_ICONS = {"clean_dir": "🧹", "collect": "📦"}
+STEP_ICONS = {"clean_dir": "🧹", "collect": "📦", "iphone_bluetooth": "📱"}
 
 
 def _step_icon(s: dict[str, Any]) -> str:
     if s.get("icon"):
         return s["icon"]
+    if s.get("type") in STEP_ICONS:
+        return STEP_ICONS[s["type"]]
     sid = s["id"].lower()
     for key, icon in (("import", "📥"), ("build", "🔨"), ("sign", "🔏"), ("hex", "🧬"), ("test", "🧪"),
                       ("git", "🌿"), ("flash", "⚡")):
@@ -315,6 +321,8 @@ class Runner:
             return self.step_clean_dir(step)
         if kind == "collect":
             return self.step_collect(step)
+        if kind == "iphone_bluetooth":
+            return self.step_iphone_bluetooth(step)
         raise PipelineError(f"unknown step type '{kind}'")
 
     def step_clean_dir(self, step: dict) -> str:
@@ -344,6 +352,29 @@ class Runner:
                 self.log(f"  {m}  ->  {dest / os.path.basename(m)}")
                 copied += 1
         return f"{copied} file(s) collected"
+
+    def step_iphone_bluetooth(self, step: dict) -> str:
+        import toolkit
+        if toolkit._host_call is None:
+            raise PipelineError("iPhone control is only available inside the desktop application")
+        device = self.x(step["device"])
+        state = str(step.get("state", "")).lower()
+        if state not in ("on", "off"):
+            raise PipelineError("state must be 'on' or 'off'")
+        timeout_s = float(self.x(step.get("timeout_s", 180)))
+        self.log(f"iPhone {device}: Bluetooth {state.upper()} requested (waiting up to {timeout_s:.0f}s for acknowledgement)", "sys")
+        res = toolkit._host_call("iphone.bluetooth.set",
+                                 {"device": device, "enabled": state == "on", "wait": True,
+                                  "timeout_s": timeout_s, "trace_id": self.ctx.run_id},
+                                 timeout=timeout_s + 30, cancelled=lambda: self.ctx.cancelled)
+        cmd = res.get("command") or {}
+        for h in cmd.get("history", []):
+            self.log(f"  {h.get('state'):<20} {h.get('note', '')}")
+        if not res.get("ok"):
+            err = res.get("error", "Bluetooth command failed")
+            kind = res.get("error_kind", "error")
+            raise PipelineError(err if err.startswith(kind + ":") else f"{kind}: {err}")
+        return f"acknowledged by the device (command {cmd.get('id', '?')})"
 
     def step_command(self, step: dict) -> str:
         cmds = step["cmd"] if isinstance(step["cmd"], list) else [step["cmd"]]

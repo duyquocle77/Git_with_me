@@ -119,12 +119,20 @@ class RunContext:
         if self._cancel.wait(seconds):
             raise Cancelled()
 
+    def host(self, method: str, params: dict | None = None, timeout: float = 60.0) -> Any:
+        """Call a Go host service, e.g. ctx.host("iphone.bluetooth.set", {"device": "Lab iPhone", "enabled": False}).
+        Stops waiting (raises Cancelled) when the user presses Stop."""
+        if _host_call is None:
+            raise RuntimeError("host calls are not available in this worker")
+        return _host_call(method, params, timeout, lambda: self.cancelled)
+
     # --- internal ---
     def request_cancel(self) -> None:
         self._cancel.set()
 
 
 _REGISTRY: dict[str, ToolSpec] = {}
+_host_call: Callable[..., Any] | None = None  # set by worker.py
 _current_source = ""
 
 

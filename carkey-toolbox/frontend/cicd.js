@@ -339,7 +339,7 @@ function renderResult(p) {
     }
     box.className = "ci-result ok";
     box.replaceChildren(
-      el("h3", {}, "✅ ", el("span", { class: "grad" }, `Release ${r.version || ""} ready`)),
+      el("h3", {}, "✅ ", el("span", { class: "grad" }, r.version ? `Release ${r.version} ready` : "Run completed")),
       el("div", { class: "sub" }, `${r.releaseDir}  ·  ${fmtSecs(secs)}`),
       el("div", { class: "row" }, openDir),
       el("div", { class: "art-groups" }, Object.entries(groups).map(([g, files]) => el("div", { class: "art-group" },
@@ -417,7 +417,7 @@ function onCiFinished(p) {
   renderResult(p);
   if (p.ok) {
     fx.confetti($("#ci-result h3") || $("#ci-hero"));
-    fx.toast(`Release ${r.version || ""} ready — ${r.pipeline.name}`, "ok", 6000, () => showView("cicd"));
+    fx.toast(r.version ? `Release ${r.version} ready — ${r.pipeline.name}` : `${r.pipeline.name} completed`, "ok", 6000, () => showView("cicd"));
   } else if (p.cancelled) {
     fx.toast("Pipeline stopped", "warn");
   } else {

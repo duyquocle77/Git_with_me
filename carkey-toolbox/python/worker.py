@@ -32,6 +32,7 @@ import os
 import platform
 import sys
 import threading
+import time
 import traceback
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
@@ -61,6 +62,55 @@ def _send(msg: dict[str, Any]) -> None:
 
 def notify(method: str, params: dict[str, Any]) -> None:
     _send({"jsonrpc": "2.0", "method": method, "params": params})
+
+
+# ---------------------------------------------------------------------------
+# Host calls: Python -> Go requests (e.g. "iphone.bluetooth.set"). Responses are
+# routed back by the stdin loop. Must not be called from the stdin loop thread.
+# ---------------------------------------------------------------------------
+_host_lock = threading.Lock()
+_host_seq = [1 << 40]  # distinct from Go's request ids for readability
+_host_pending: dict[int, dict] = {}
+
+
+class HostCallError(Exception):
+    pass
+
+
+def host_call(method: str, params: dict | None = None, timeout: float = 60.0, cancelled=None) -> Any:
+    with _host_lock:
+        _host_seq[0] += 1
+        rid = _host_seq[0]
+        slot = {"event": threading.Event(), "msg": None}
+        _host_pending[rid] = slot
+    _send({"jsonrpc": "2.0", "id": rid, "method": method, "params": params or {}})
+    deadline = time.monotonic() + timeout
+    try:
+        while not slot["event"].wait(0.25):
+            if cancelled is not None and cancelled():
+                raise toolkit.Cancelled()
+            if time.monotonic() > deadline:
+                raise HostCallError(f"host call {method} timed out after {timeout:.0f}s")
+    finally:
+        with _host_lock:
+            _host_pending.pop(rid, None)
+    msg = slot["msg"]
+    if msg.get("error"):
+        raise HostCallError(msg["error"].get("message", "host call failed"))
+    return msg.get("result")
+
+
+def _deliver_host_response(msg: dict) -> bool:
+    with _host_lock:
+        slot = _host_pending.get(msg.get("id"))
+    if slot is None:
+        return False
+    slot["msg"] = msg
+    slot["event"].set()
+    return True
+
+
+toolkit._host_call = host_call
 
 
 # ---------------------------------------------------------------------------
@@ -166,6 +216,11 @@ def _run_thread(spec: toolkit.ToolSpec, ctx: toolkit.RunContext, raw_params: dic
         except Exception:
             payload["result"] = repr(payload.get("result"))
         notify("run.finished", payload)
+
+
+def m_selftest_host(p: dict) -> Any:
+    """Used by tests: performs a host call and returns its result."""
+    return host_call(p.get("method", "test.echo"), p.get("params") or {}, timeout=float(p.get("timeout", 10)))
 
 
 def m_ping(_: dict) -> dict:
@@ -297,6 +352,7 @@ METHODS = {
     "lab_reload": m_lab_reload,
     "lab_status": m_lab_status,
     "lab_action": m_lab_action,
+    "selftest_host": m_selftest_host,
     "cicd_list": m_cicd_list,
     "cicd_run": m_cicd_run,
     "cicd_preview": m_cicd_preview,
@@ -306,7 +362,7 @@ METHODS = {
 # Methods that may block (talking to instruments) run on a thread pool so the
 # request loop stays responsive. Responses can therefore arrive out of order,
 # which JSON-RPC (and pybridge) handle via the request id.
-THREADED = {"lab_status", "lab_action", "lab_reload"}
+THREADED = {"lab_status", "lab_action", "lab_reload", "selftest_host"}
 _pool = ThreadPoolExecutor(max_workers=8, thread_name_prefix="rpc")
 
 
@@ -315,6 +371,9 @@ def handle(line: str) -> None:
         req = json.loads(line)
     except json.JSONDecodeError as exc:
         _send({"jsonrpc": "2.0", "id": None, "error": {"code": -32700, "message": str(exc)}})
+        return
+    if "method" not in req and "id" in req:  # response to one of our host calls
+        _deliver_host_response(req)
         return
     rid = req.get("id")
     fn = METHODS.get(req.get("method", ""))

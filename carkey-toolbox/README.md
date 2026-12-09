@@ -180,6 +180,14 @@ All values support `${VAR}`. A `cmd_setup` line
 
 The `demo` pipeline runs the same flow with simulated build/sign tools, so the tab can be tried anywhere.
 
+## iPhone Controller tab (Apple MDM)
+
+**📱 iPhone** turns a supervised iPhone's Bluetooth ON/OFF through Apple's MDM `Settings` command via
+NanoMDM and reports the device's real result (queued → APNs push → device contacted → acknowledged /
+rejected / timed out). Also callable from pipelines (`iphone_bluetooth` step), Python tools
+(`ctx.host(...)`) and Go (`Service.Bluetooth()`). Setup, enrollment requirements and troubleshooting:
+[docs/iphone-mdm/README.md](docs/iphone-mdm/README.md). Demo without hardware: `go run ./cmd/mdm-sim`.
+
 ## Environment variables
 
 | Variable | Meaning |
@@ -188,6 +196,8 @@ The `demo` pipeline runs the same flow with simulated build/sign tools, so the t
 | `CARKEY_PYTHON_DIR` | Directory containing `worker.py` (default: next to the executable, or `./python`) |
 | `CARKEY_TOOLS_PATH` | Extra tool directories, separated by `:` (`;` on Windows) |
 | `CARKEY_CICD_CONFIG` | Path to the CI/CD config (default: `python/cicd/cicd_config.json`, else the example) |
+| `CARKEY_DATA_DIR` | Base folder for the iPhone module data (default: user config dir) |
+| `NANOMDM_API_KEY`, `MDM_RELAY_TOKEN`, `NANOMDM_WEBHOOK_HMAC_KEY` | iPhone module secrets (override the OS credential store) |
 | `CARKEY_LAB_CONFIG` | Path to the lab config (default: `python/lab/lab_config.json`, else the example) |
 
 ## Sharing with colleagues

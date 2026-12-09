@@ -3,8 +3,10 @@ package pybridge
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 	"time"
 )
@@ -186,5 +188,39 @@ func TestCicdCancel(t *testing.T) {
 	m := runDemoPipeline(t, 800*time.Millisecond)
 	if m["cancelled"] != true {
 		t.Fatalf("expected cancelled, got %v", m)
+	}
+}
+
+func TestHostCallFromPython(t *testing.T) {
+	dir, _ := filepath.Abs("../../python")
+	py, err := FindInterpreter(dir)
+	if err != nil {
+		t.Skip(err)
+	}
+	b, err := Start(Config{Python: py, Script: filepath.Join(dir, "worker.py"),
+		OnRequest: func(ctx context.Context, method string, params json.RawMessage) (any, error) {
+			if method == "test.fail" {
+				return nil, errors.New("conflict: Bluetooth OFF is still in flight")
+			}
+			var p map[string]any
+			_ = json.Unmarshal(params, &p)
+			return map[string]any{"method": method, "echo": p["x"]}, nil
+		}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer b.Close(context.Background())
+	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+	defer cancel()
+	var out map[string]any
+	if err := b.Call(ctx, "selftest_host", map[string]any{"method": "test.echo", "params": map[string]any{"x": 42}}, &out); err != nil {
+		t.Fatal(err)
+	}
+	if out["method"] != "test.echo" || out["echo"] != float64(42) {
+		t.Fatalf("%v", out)
+	}
+	err = b.Call(ctx, "selftest_host", map[string]any{"method": "test.fail"}, nil)
+	if err == nil || !strings.Contains(err.Error(), "still in flight") {
+		t.Fatalf("host error must propagate to Python: %v", err)
 	}
 }

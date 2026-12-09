@@ -23,6 +23,7 @@ function showView(name) {
   if (typeof fx !== "undefined") setTimeout(fx.moveInk, 0);
   if (name === "lab") { if (!lab.devices.length) labLoad(); startPolling(); } else stopPolling();
   if (name === "cicd" && window.cicdShow) window.cicdShow();
+  if (name === "iphone" && window.iphoneShow) window.iphoneShow();
 }
 
 // ---------------- data ----------------

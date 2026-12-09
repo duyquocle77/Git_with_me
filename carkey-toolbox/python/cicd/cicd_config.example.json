@@ -384,6 +384,77 @@
           ]
         }
       ]
+    },
+    {
+      "id": "iphone_ble_cycle",
+      "name": "iPhone Bluetooth OFF/ON BLE test",
+      "description": "Turns the test iPhone's Bluetooth OFF via MDM, waits for the device acknowledgement, runs the BLE advertising test, turns it back ON, waits again, runs the BLE connection test and saves results. Replace the two test commands with your real BLE tests.",
+      "open_release_dir": true,
+      "params": [
+        {
+          "name": "IPHONE",
+          "type": "string",
+          "label": "iPhone (registered name or id)",
+          "default": "iPhone 17 Pro",
+          "required": true
+        },
+        {
+          "name": "ACK_TIMEOUT_S",
+          "type": "int",
+          "label": "Acknowledgement timeout (s)",
+          "default": 180
+        }
+      ],
+      "settings": [
+        {
+          "name": "RELEASE_ROOT",
+          "type": "dir",
+          "label": "Results folder",
+          "default": "~/CarKeyToolbox/ble_results",
+          "must_exist": false
+        },
+        {
+          "name": "RELEASE_NAME",
+          "type": "string",
+          "label": "Run folder name",
+          "default": "ble_${TIMESTAMP}"
+        }
+      ],
+      "vars": {
+        "RELEASE_DIR": "${RELEASE_ROOT}/${RELEASE_NAME}"
+      },
+      "steps": [
+        {
+          "id": "bt_off",
+          "name": "iPhone Bluetooth OFF",
+          "type": "iphone_bluetooth",
+          "device": "${IPHONE}",
+          "state": "off",
+          "timeout_s": "${ACK_TIMEOUT_S}"
+        },
+        {
+          "id": "ble_adv_test",
+          "name": "BLE peripheral advertising test",
+          "type": "command",
+          "cmd": "\"${PYTHON}\" -c \"print('TODO: replace with the BLE advertising test (iPhone Bluetooth is OFF)')\"",
+          "log": "ble_adv.log"
+        },
+        {
+          "id": "bt_on",
+          "name": "iPhone Bluetooth ON",
+          "type": "iphone_bluetooth",
+          "device": "${IPHONE}",
+          "state": "on",
+          "timeout_s": "${ACK_TIMEOUT_S}"
+        },
+        {
+          "id": "ble_conn_test",
+          "name": "BLE connection test",
+          "type": "command",
+          "cmd": "\"${PYTHON}\" -c \"print('TODO: replace with the BLE connection test (iPhone Bluetooth is ON)')\"",
+          "log": "ble_conn.log"
+        }
+      ]
     }
   ]
 }

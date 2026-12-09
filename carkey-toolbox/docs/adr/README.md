@@ -14,5 +14,6 @@ To review: comment on the pull request, or edit the "Review notes" section of th
 | [0005](0005-technology-stack.md) | Technology stack | Proposed | M1 |
 | [0006](0006-python-packaging.md) | Packaging and distribution | Proposed | M1 |
 | [0007](0007-hardware-safety-policy.md) | Hardware safety policy | Proposed | M3 |
+| [0008](0008-iphone-mdm-integration.md) | iPhone Bluetooth control via Apple MDM (NanoMDM) | Proposed (implemented) | — |
 
 Template for new ADRs: copy any file and keep the headings.
