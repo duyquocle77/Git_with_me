@@ -88,6 +88,12 @@ SPI mirror frames. Definitions are JSON files in `python/candecode/defs_local/` 
 customer data) with examples in `python/candecode/defs/` – see `python/candecode/defs/README.md`.
 Writes `<log>_decoded.txt` / `.csv`. Tests: `cd python && python -m unittest candecode.test_decoder`.
 
+Apple Unified Logs: `unified_log` – parses iPhone sysdiagnose / macOS `.logarchive` files with
+[mandiant/macos-UnifiedLogs](https://github.com/mandiant/macos-UnifiedLogs), filters by preset
+(Bluetooth, NFC/SE, UWB, Wallet…), subsystem, process, level, message and time, and merges the iPhone
+MDM command timeline. Install the parser with `scripts/install-unifiedlogs.sh` (or `.ps1`); see
+[docs/unified-logs.md](docs/unified-logs.md).
+
 Bundled utilities: `crc_calc` – CRC-8/16/32/64 with AUTOSAR and common presets (self-checked against
 the catalogue check values) or custom parameters, over hex / text / binary / Intel HEX / S-record input
 with address range and gap fill; "ALL" mode compares every preset.
@@ -196,6 +202,7 @@ rejected / timed out). Also callable from pipelines (`iphone_bluetooth` step), P
 | `CARKEY_PYTHON_DIR` | Directory containing `worker.py` (default: next to the executable, or `./python`) |
 | `CARKEY_TOOLS_PATH` | Extra tool directories, separated by `:` (`;` on Windows) |
 | `CARKEY_CICD_CONFIG` | Path to the CI/CD config (default: `python/cicd/cicd_config.json`, else the example) |
+| `CARKEY_UNIFIEDLOG_ITERATOR` | Path to the `unifiedlog_iterator` binary (fallback parser for the Unified Log tool) |
 | `CARKEY_DATA_DIR` | Base folder for the iPhone module data (default: user config dir) |
 | `NANOMDM_API_KEY`, `MDM_RELAY_TOKEN`, `NANOMDM_WEBHOOK_HMAC_KEY` | iPhone module secrets (override the OS credential store) |
 | `CARKEY_LAB_CONFIG` | Path to the lab config (default: `python/lab/lab_config.json`, else the example) |

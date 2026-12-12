@@ -471,8 +471,13 @@ func (s *Service) WaitCommand(ctx context.Context, id string) (*domain.Command, 
 // waitResult waits (bounded by the command deadline when ctx has none) and maps the outcome to an error.
 func (s *Service) waitResult(ctx context.Context, cmd *domain.Command) (*domain.Command, error) {
 	if _, ok := ctx.Deadline(); !ok {
+		// Remaining time measured on the service clock (which may be injected), not wall time.
+		remaining := cmd.Deadline.Sub(s.opts.Clock()) + 5*time.Second
+		if remaining < 5*time.Second {
+			remaining = 5 * time.Second
+		}
 		var cancel context.CancelFunc
-		ctx, cancel = context.WithDeadline(ctx, cmd.Deadline.Add(5*time.Second))
+		ctx, cancel = context.WithTimeout(ctx, remaining)
 		defer cancel()
 	}
 	final, err := s.WaitCommand(ctx, cmd.ID)

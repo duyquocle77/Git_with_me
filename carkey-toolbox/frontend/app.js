@@ -81,11 +81,12 @@ function inputFor(p, value) {
       step: p.type === "float" ? "any" : p.type === "int" ? "1" : undefined,
     });
   }
-  if (p.type === "file") {
-    const pick = el("button", { type: "button", onclick: async () => {
-      const f = await api().PickFile(p.label);
-      if (f) input.value = f;
-    } }, "…");
+  if (p.type === "file" || p.type === "dir") {
+    const field = input;
+    const pick = el("button", { type: "button", title: p.type === "dir" ? "Choose folder" : "Choose file", onclick: async () => {
+      const f = p.type === "dir" ? await api().PickFolder(p.label, field.value) : await api().PickFile(p.label);
+      if (f) { field.value = f; field.dispatchEvent(new Event("input", { bubbles: true })); }
+    } }, p.type === "dir" ? "📁" : "…");
     input = el("div", { class: "file-row" }, input, pick);
   }
   return el("label", { title: p.help }, p.label + (p.required ? " *" : ""), input);

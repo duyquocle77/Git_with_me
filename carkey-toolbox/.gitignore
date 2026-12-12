@@ -7,3 +7,5 @@ python/lab/lab_config.json
 python/cicd/cicd_config.json
 python/cicd/cicd_settings.json
 python/candecode/defs_local/
+python/bin/
+python/unifiedlog/presets.local.json

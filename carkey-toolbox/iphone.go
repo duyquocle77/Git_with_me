@@ -317,6 +317,40 @@ func (a *App) hostRequest(ctx context.Context, method string, params json.RawMes
 			return nil, err
 		}
 		return m.Service.GetDeviceStatus(ctx, dev.ID)
+	case "iphone.history": // command timeline for log correlation (unified_log tool)
+		var p struct {
+			From       string  `json:"from"`
+			To         string  `json:"to"`
+			Device     string  `json:"device"`
+			PadMinutes float64 `json:"pad_minutes"`
+		}
+		if err := json.Unmarshal(params, &p); err != nil {
+			return nil, err
+		}
+		f := domain.HistoryFilter{Limit: 5000}
+		pad := time.Duration(p.PadMinutes * float64(time.Minute))
+		if p.From != "" {
+			t, err := time.Parse(time.RFC3339Nano, p.From)
+			if err != nil {
+				return nil, fmt.Errorf("from: %w", err)
+			}
+			f.From = t.Add(-pad)
+		}
+		if p.To != "" {
+			t, err := time.Parse(time.RFC3339Nano, p.To)
+			if err != nil {
+				return nil, fmt.Errorf("to: %w", err)
+			}
+			f.To = t.Add(pad)
+		}
+		if p.Device != "" {
+			dev, err := m.Service.ResolveDevice(ctx, p.Device)
+			if err != nil {
+				return nil, err
+			}
+			f.DeviceID = dev.ID
+		}
+		return m.Service.History(ctx, f)
 	case "iphone.command.get":
 		var p struct {
 			ID string `json:"id"`

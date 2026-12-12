@@ -7,3 +7,4 @@ pyserial>=3.5            # power supply over serial
 pyvisa>=1.13             # power supply over VISA (USB-TMC / GPIB / LAN)
 pyvisa-py>=0.7
 cantools>=39             # optional: DBC files for the CAN log decoder
+# macos-unifiedlogs: not on PyPI - build with scripts/install-unifiedlogs.sh / .ps1 (pinned commit)

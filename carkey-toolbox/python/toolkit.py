@@ -25,7 +25,7 @@ import threading
 from dataclasses import dataclass, field, asdict
 from typing import Any, Callable
 
-PARAM_TYPES = {"string", "int", "float", "bool", "choice", "file"}
+PARAM_TYPES = {"string", "int", "float", "bool", "choice", "file", "dir"}
 
 
 @dataclass
@@ -62,7 +62,7 @@ class Param:
             return bool(value)
         if self.type == "choice" and self.options and value not in self.options:
             raise ValueError(f"'{value}' is not one of {self.options}")
-        return str(value) if self.type in {"string", "file"} else value
+        return str(value) if self.type in {"string", "file", "dir"} else value
 
 
 @dataclass
