@@ -1,0 +1,28 @@
+{
+  "_comment": "Starting points for phone-key debugging. Daemon/subsystem names differ between iOS/macOS versions: run the tool with preset 'Discover' first and refine. Put your own presets in presets.local.json (git-ignored).",
+  "presets": {
+    "All entries": {},
+    "Discover (phone-key related keywords)": {
+      "message_regex": "bluetooth|\\bble\\b|gatt|advertis|nfc|secure ?element|\\buwb\\b|nearby|ranging|car ?key|digital ?key|wallet|passkit"
+    },
+    "Bluetooth / BLE": {
+      "subsystems": ["com.apple.bluetooth"],
+      "processes": ["bluetoothd"]
+    },
+    "NFC / Secure Element": {
+      "subsystems": ["com.apple.nfc"],
+      "processes": ["nfcd", "seserviced"]
+    },
+    "UWB / Nearby Interaction": {
+      "subsystems": ["com.apple.nearbyd", "com.apple.NearbyInteraction"],
+      "processes": ["nearbyd"]
+    },
+    "Wallet / PassKit": {
+      "subsystems": ["com.apple.passkit"],
+      "processes": ["passd"]
+    },
+    "Errors and faults only": {
+      "min_level": "Error"
+    }
+  }
+}

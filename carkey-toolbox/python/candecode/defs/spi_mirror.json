@@ -1,0 +1,20 @@
+{
+  "_comment": "EXAMPLE SPI mirror format - replace with the real SPI frame definitions (defs_local/).",
+  "mirror": [
+    {"id": "0x6F0", "direction": "MOSI"},
+    {"id": "0x6F1", "direction": "MISO"}
+  ],
+  "endian": "big",
+  "header": [{"name": "cmd", "type": "u8", "hex": true}, {"name": "len", "type": "u8"}],
+  "dispatch": "cmd",
+  "length_field": "len",
+  "messages": {
+    "0x01": {"name": "GetStatus", "fields": []},
+    "0x81": {"name": "Status", "fields": [
+      {"name": "state", "type": "u8", "enum": {"0": "IDLE", "1": "ADVERTISING", "2": "CONNECTED", "3": "RANGING"}},
+      {"name": "rssi", "type": "i8", "unit": "dBm"},
+      {"name": "vbat", "type": "u16", "scale": 0.001, "unit": "V"}]},
+    "0x10": {"name": "WriteReg", "fields": [{"name": "reg", "type": "u8", "hex": true}, {"name": "value", "type": "u16", "hex": true}]},
+    "0x90": {"name": "WriteRegAck", "fields": [{"name": "reg", "type": "u8", "hex": true}, {"name": "result", "type": "u8", "enum": {"0": "OK", "1": "ERR"}}]}
+  }
+}

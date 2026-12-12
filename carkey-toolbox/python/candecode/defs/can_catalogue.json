@@ -1,0 +1,29 @@
+{
+  "_comment": "EXAMPLE catalogue - replace with the customer CAN catalogue (put it in defs_local/, which is git-ignored). DBC files in the same folder are also loaded (pip install cantools).",
+  "messages": [
+    {
+      "id": "0x123", "name": "BodyStatus",
+      "signals": [
+        {"name": "DoorLock", "start": 0, "length": 2, "byte_order": "intel", "enum": {"0": "UNLOCKED", "1": "LOCKED", "2": "SUPERLOCKED"}},
+        {"name": "Ignition", "start": 2, "length": 2, "byte_order": "intel", "enum": {"0": "OFF", "1": "ACC", "2": "ON", "3": "START"}},
+        {"name": "VehicleSpeed", "start": 8, "length": 16, "byte_order": "intel", "factor": 0.01, "unit": "km/h"}
+      ]
+    },
+    {
+      "id": "0x3A0", "name": "PhoneKeyStatus",
+      "signals": [
+        {"name": "KeyPresent", "start": 7, "length": 1, "byte_order": "motorola"},
+        {"name": "Zone", "start": 6, "length": 3, "byte_order": "motorola", "enum": {"0": "FAR", "1": "WELCOME", "2": "APPROACH", "3": "UNLOCK", "4": "INSIDE"}},
+        {"name": "RSSI", "start": 15, "length": 8, "byte_order": "motorola", "signed": true, "unit": "dBm"}
+      ]
+    },
+    {
+      "id": "0x18FF1234", "ext": true, "name": "BatteryInfo",
+      "fields": [
+        {"name": "Voltage", "type": "u16", "scale": 0.001, "unit": "V"},
+        {"name": "Current", "type": "i16", "scale": 0.01, "unit": "A"},
+        {"name": "SoC", "type": "u8", "unit": "%"}
+      ]
+    }
+  ]
+}

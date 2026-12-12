@@ -1,0 +1,24 @@
+VERSION ""
+
+NS_ :
+
+BS_:
+
+BU_: BCM PKM
+
+BO_ 291 BodyStatus: 8 BCM
+ SG_ DoorLock : 0|2@1+ (1,0) [0|3] "" PKM
+ SG_ Ignition : 2|2@1+ (1,0) [0|3] "" PKM
+ SG_ VehicleSpeed : 8|16@1+ (0.01,0) [0|655.35] "km/h" PKM
+
+BO_ 928 PhoneKeyStatus: 8 PKM
+ SG_ KeyPresent : 7|1@0+ (1,0) [0|1] "" BCM
+ SG_ Zone : 6|3@0+ (1,0) [0|7] "" BCM
+ SG_ RSSI : 15|8@0- (1,0) [-128|127] "dBm" BCM
+
+BO_ 2566853172 BatteryInfo: 5 BCM
+ SG_ Voltage : 0|16@1+ (0.001,0) [0|65.535] "V" PKM
+
+VAL_ 291 DoorLock 0 "UNLOCKED" 1 "LOCKED" 2 "SUPERLOCKED" ;
+VAL_ 291 Ignition 0 "OFF" 1 "ACC" 2 "ON" 3 "START" ;
+VAL_ 928 Zone 0 "FAR" 1 "WELCOME" 2 "APPROACH" 3 "UNLOCK" 4 "INSIDE" ;

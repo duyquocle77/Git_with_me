@@ -1,0 +1,52 @@
+{
+  "_comment": "EXAMPLE dictionaries for APDU / TLV decoding - add the tags, proprietary INS and AIDs from your spec (defs_local/apdu.json). Tag value types: hex (default), ascii, uint, aid, enum, tlv (parse a primitive tag as nested TLV).",
+  "tlv_tags": {
+    "6F": "FCI template",
+    "62": "FCP template",
+    "84": {
+      "name": "DF name",
+      "type": "aid"
+    },
+    "A5": "FCI proprietary",
+    "4F": {
+      "name": "AID",
+      "type": "aid"
+    },
+    "50": {
+      "name": "Label",
+      "type": "ascii"
+    },
+    "5C": "Tag list",
+    "7F49": "Public key",
+    "86": "Public point (example)",
+    "C0": {
+      "name": "Version (example)",
+      "type": "uint"
+    },
+    "C1": {
+      "name": "KeyRole (example)",
+      "type": "enum",
+      "enum": {
+        "1": "OWNER",
+        "2": "FRIEND"
+      }
+    },
+    "C2": {
+      "name": "KeyName (example)",
+      "type": "ascii"
+    },
+    "D0": {
+      "name": "ProprietaryContainer (example)",
+      "type": "tlv"
+    }
+  },
+  "ins": {
+    "80:70": "EXAMPLE_PROPRIETARY_CMD"
+  },
+  "sw": {
+    "6A88": "Referenced data not found"
+  },
+  "aid": {
+    "A000000809434343444B417631": "Digital Key applet (example - verify against your spec)"
+  }
+}
