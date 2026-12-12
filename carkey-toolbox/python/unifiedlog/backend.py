@@ -68,9 +68,12 @@ def _normalize(e: dict[str, Any]) -> dict[str, Any]:
 
 
 def iter_entries(path: str, mode: str = "logarchive", backend: str = "auto",
-                 logarchive: str | None = None) -> Iterator[dict[str, Any]]:
+                 logarchive: str | None = None, work_dir: str | None = None) -> Iterator[dict[str, Any]]:
     """Yield entries from a .logarchive directory (mode=logarchive) or one tracev3 file (mode=tracev3).
-    Stop iterating (break) to stop parsing."""
+    Stop iterating (break) to stop parsing.
+
+    work_dir: working directory for the unifiedlog_iterator binary, which always writes its parse
+    warnings to ./issues.jsonl (keep it out of the application folder)."""
     av = available()
     if backend in ("auto", "bindings") and av["bindings"]:
         import macos_unifiedlogs as mul
@@ -85,9 +88,10 @@ def iter_entries(path: str, mode: str = "logarchive", backend: str = "auto",
         raise BackendUnavailable(
             "No Unified Log parser found: install the macos_unifiedlogs Python bindings "
             "(scripts/install-unifiedlogs) or put unifiedlog_iterator in python/bin or PATH")
-    args = [binary, "--mode", "log-archive" if mode == "logarchive" else "single-file", "--input", path, "--format", "jsonl"]
+    args = [binary, "--mode", "log-archive" if mode == "logarchive" else "single-file",
+            "--input", os.path.abspath(path), "--format", "jsonl"]
     proc = subprocess.Popen(args, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, text=True,
-                            encoding="utf-8", errors="replace", bufsize=1 << 16)
+                            encoding="utf-8", errors="replace", bufsize=1 << 16, cwd=work_dir)
     try:
         assert proc.stdout is not None
         for line in proc.stdout:

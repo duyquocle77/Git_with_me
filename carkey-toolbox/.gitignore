@@ -9,3 +9,4 @@ python/cicd/cicd_settings.json
 python/candecode/defs_local/
 python/bin/
 python/unifiedlog/presets.local.json
+issues.jsonl

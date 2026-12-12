@@ -1,1 +1,0 @@
-{"timestamp":"2026-12-12T02:03:05.903388Z","level":"WARN","message":"[sunlight] got unknown wire type. Protobuf data may be corrupted or this is not protobuf data, ending parsing now. Returning base64 as final result","filename":"/root/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/sunlight-0.2.0/src/tags/parser.rs","line_number":42}

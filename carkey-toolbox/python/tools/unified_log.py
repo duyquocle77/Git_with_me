@@ -8,6 +8,8 @@ from __future__ import annotations
 import csv
 import json
 import os
+import shutil
+import tempfile
 import time
 from collections import Counter
 from datetime import datetime, timezone
@@ -66,13 +68,17 @@ def run(ctx, mode, archive, tracev3, preset, subsystem, process, category, messa
     ctx.log(f"Preset: {preset} | subsystems={flt.subsystems or '-'} processes={flt.processes or '-'} "
             f"categories={flt.categories or '-'} regex={flt.message.pattern if flt.message else '-'}", "sys")
 
+    base = os.path.splitext(os.path.basename(os.path.normpath(src)))[0]
+    out_dir = output_dir.strip() or os.path.dirname(os.path.abspath(os.path.normpath(src)))
+    os.makedirs(out_dir, exist_ok=True)
+    work = tempfile.mkdtemp(prefix="unifiedlog-")  # unifiedlog_iterator writes ./issues.jsonl
     est = backend.estimate_entries(src, mode)
     rows: list[tuple] = []
     parsed = 0
     truncated = False
     levels, subs, procs = Counter(), Counter(), Counter()
     t0 = time.time()
-    for e in backend.iter_entries(src, mode, backend_choice):
+    for e in backend.iter_entries(src, mode, backend_choice, work_dir=work):
         parsed += 1
         if parsed % 5000 == 0:
             ctx.check_cancel()
@@ -88,6 +94,9 @@ def run(ctx, mode, archive, tracev3, preset, subsystem, process, category, messa
         subs[e["subsystem"] or "-"] += 1
         procs[proc] += 1
     elapsed = time.time() - t0
+    issues_file, issues = _collect_issues(work, out_dir, base)
+    if issues:
+        ctx.log(f"Parser reported {issues:,} warning(s) (missing strings/data are common): {issues_file}", "warn")
     ctx.log(f"Parsed {parsed:,} entries in {elapsed:.1f}s ({parsed / max(elapsed, 1e-6):,.0f}/s); {len(rows):,} matched"
             + (f" (truncated at {max_matches:,})" if truncated else ""), "warn" if truncated else "sys")
 
@@ -97,10 +106,7 @@ def run(ctx, mode, archive, tracev3, preset, subsystem, process, category, messa
 
     epoch = datetime.min.replace(tzinfo=timezone.utc)
     rows.sort(key=lambda r: r[0] or epoch)
-    base = os.path.splitext(os.path.basename(os.path.normpath(src)))[0]
     tag = "_".join("".join(c if c.isalnum() else " " for c in preset).lower().split())[:30] or "all"
-    out_dir = output_dir.strip() or os.path.dirname(os.path.abspath(os.path.normpath(src)))
-    os.makedirs(out_dir, exist_ok=True)
     jsonl = os.path.join(out_dir, f"{base}_{tag}.jsonl")
     csvp = os.path.join(out_dir, f"{base}_{tag}.csv")
     keys = ("timestamp", "log_type", "process", "pid", "subsystem", "category", "message")
@@ -124,7 +130,8 @@ def run(ctx, mode, archive, tracev3, preset, subsystem, process, category, messa
     first = next((r[0] for r in rows if r[0]), None)
     last = next((r[0] for r in reversed(rows) if r[0]), None)
     return {
-        "output_files": [csvp, jsonl],
+        "output_files": [csvp, jsonl] + ([issues_file] if issues else []),
+        "parser_warnings": issues,
         "parsed": parsed, "matched": len(rows) - markers, "truncated": truncated, "iphone_markers": markers,
         "time_range": [first.isoformat() if first else None, last.isoformat() if last else None],
         "levels": dict(levels.most_common()), "top_subsystems": dict(subs.most_common(15)),
@@ -132,6 +139,22 @@ def run(ctx, mode, archive, tracev3, preset, subsystem, process, category, messa
         "parser": "bindings" if av["bindings"] and backend_choice != "iterator" else "unifiedlog_iterator",
         "seconds": round(elapsed, 1),
     }
+
+
+def _collect_issues(work: str, out_dir: str, base: str) -> tuple[str, int]:
+    """Move unifiedlog_iterator's issues.jsonl next to the outputs; return (path, warning count)."""
+    src = os.path.join(work, "issues.jsonl")
+    dst = os.path.join(out_dir, f"{base}_parser_issues.jsonl")
+    n = 0
+    try:
+        if os.path.exists(src):
+            with open(src, encoding="utf-8", errors="replace") as fh:
+                n = sum(1 for line in fh if line.strip())
+            if n:
+                shutil.move(src, dst)
+    finally:
+        shutil.rmtree(work, ignore_errors=True)
+    return dst, n
 
 
 def _merge_iphone(ctx, rows: list[tuple], flt: filters.Filter) -> int:
